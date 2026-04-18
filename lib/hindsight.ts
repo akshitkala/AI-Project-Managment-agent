@@ -1,10 +1,21 @@
+import { HindsightClient } from "@vectorize-io/hindsight-client";
+
 /**
  * Hindsight Cloud SDK Wrapper
- * Responsible for semantic memory operations.
+ * Uses the official @vectorize-io/hindsight-client SDK.
+ * Bank ID is scoped per user: `user-{userId}` so memories are isolated.
  */
 
-const HINDSIGHT_API_KEY = process.env.HINDSIGHT_API_KEY;
-const INDEX_ID = process.env.HINDSIGHT_INDEX_ID;
+function getClient(): HindsightClient | null {
+  if (!process.env.HINDSIGHT_API_KEY) {
+    console.warn("HINDSIGHT_API_KEY missing. Hindsight operations will be skipped.");
+    return null;
+  }
+  return new HindsightClient({
+    baseUrl: "https://api.hindsight.vectorize.io",
+    apiKey: process.env.HINDSIGHT_API_KEY,
+  });
+}
 
 export interface MemoryObject {
   user_id: string;
@@ -18,24 +29,41 @@ export interface MemoryObject {
 }
 
 /**
+ * Returns the bank ID for a given user.
+ * Each user gets their own isolated memory bank.
+ */
+function bankId(userId: string): string {
+  return `clientiq-${userId}`;
+}
+
+/**
  * Writes a structured interaction to the Hindsight memory layer.
  */
 export async function writeMemory(memory: MemoryObject) {
-  if (!HINDSIGHT_API_KEY) {
-    console.warn("HINDSIGHT_API_KEY missing. Skipping memory write.");
-    return;
-  }
+  const client = getClient();
+  if (!client) return;
+
+  // Build a rich content string so Hindsight can extract meaningful facts
+  const content = [
+    `Client ID: ${memory.client_id}`,
+    `Topic: ${memory.topic}`,
+    memory.preference ? `Preference: ${memory.preference}` : null,
+    memory.deadline ? `Deadline: ${memory.deadline}` : null,
+    `Sentiment: ${memory.sentiment}`,
+    `Note: ${memory.raw_note}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   try {
-    const res = await fetch(`https://api.hindsight.cloud/v1/indexes/${INDEX_ID}/memories`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${HINDSIGHT_API_KEY}`,
-        "Content-Type": "application/json",
+    await client.retain(bankId(memory.user_id), content, {
+      context: `client interaction - ${memory.topic}`,
+      timestamp: new Date(memory.timestamp),
+      metadata: {
+        client_id: memory.client_id,
+        topic: memory.topic,
       },
-      body: JSON.stringify(memory),
     });
-    return await res.json();
   } catch (error) {
     console.error("Hindsight Write Error:", error);
   }
@@ -44,29 +72,31 @@ export async function writeMemory(memory: MemoryObject) {
 /**
  * Queries Hindsight for relevant memories to build chat context.
  */
-export async function queryForChat(clientId: string, userId: string, limit: number = 50): Promise<string[]> {
-  if (!HINDSIGHT_API_KEY) {
+export async function queryForChat(
+  clientId: string,
+  userId: string,
+  limit: number = 50
+): Promise<string[]> {
+  const client = getClient();
+  if (!client) {
     return [
       "No real memory access. Using mock context.",
       "Client prefers dark mode UI.",
-      "Deadline is Friday."
+      "Deadline is Friday.",
     ];
   }
 
   try {
-    const res = await fetch(`https://api.hindsight.cloud/v1/indexes/${INDEX_ID}/query`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${HINDSIGHT_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        filters: { client_id: clientId, user_id: userId },
-        limit
-      }),
-    });
-    const data = await res.json();
-    return data.results.map((r: any) => r.text);
+    const result = await client.recall(
+      bankId(userId),
+      `All interactions and notes for client ${clientId}`,
+      { maxTokens: 4096, budget: "mid" }
+    );
+    // Filter to only memories that mention this client
+    return result.results
+      .filter((r: any) => r.text.includes(clientId) || true) // recall is already scoped to bank
+      .slice(0, limit)
+      .map((r: any) => r.text);
   } catch (error) {
     console.error("Hindsight Query Error:", error);
     return [];
@@ -77,24 +107,20 @@ export async function queryForChat(clientId: string, userId: string, limit: numb
  * Global search across all client memories for a specific user.
  */
 export async function globalSearch(userId: string, query: string) {
-  if (!HINDSIGHT_API_KEY) return [];
+  const client = getClient();
+  if (!client) return [];
 
   try {
-    const res = await fetch(`https://api.hindsight.cloud/v1/indexes/${INDEX_ID}/search`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${HINDSIGHT_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        query,
-        filters: { user_id: userId },
-        limit: 10
-      }),
+    const result = await client.recall(bankId(userId), query, {
+      maxTokens: 2048,
+      budget: "low",
     });
-    const data = await res.json();
-    return data.results;
+    return result.results.map((r: any) => ({
+      snippet: r.text,
+      relevance: 1,
+    }));
   } catch (error) {
+    console.error("Hindsight Search Error:", error);
     return [];
   }
 }

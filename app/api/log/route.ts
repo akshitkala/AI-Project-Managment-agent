@@ -14,11 +14,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
-    // 1. Semantic Extraction (Groq)
+    // 1. Get current user
+    const { createClient } = await import("@/lib/supabase/server");
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    // 2. Semantic Extraction (Groq)
     const extracted = await extractNoteStructure(rawNote);
 
-    // 2. Write to Supabase interactions table
-    const interaction = await createInteraction({
+    // 3. Write to Supabase interactions table
+    // Fixed: Passed user.id as the first argument
+    const interaction = await createInteraction(user.id, {
       client_id: clientId,
       raw_note: rawNote,
       topic: extracted.topic,
@@ -29,10 +39,10 @@ export async function POST(req: NextRequest) {
       source_label: sourceLabel || "manual",
     });
 
-    // 3. Write to Hindsight (Real integration)
-    const { data: { user } } = await (await import("@/lib/supabase/server")).createClient().auth.getUser();
+    // 4. Write to Hindsight (Real integration)
     if (user && interaction) {
-      await (await import("@/lib/hindsight")).writeMemory({
+      const { writeMemory } = await import("@/lib/hindsight");
+      await writeMemory({
         user_id: user.id,
         client_id: clientId,
         topic: extracted.topic,
@@ -54,3 +64,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });
   }
 }
+

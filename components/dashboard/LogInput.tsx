@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Send, Check, Edit2, Loader2 } from "lucide-react";
@@ -15,6 +16,7 @@ export function LogInput({ clientId }: { clientId: string }) {
   const [phase, setPhase] = useState<"input" | "loading" | "verify">("input");
   const [note, setNote] = useState("");
   const [extracted, setExtracted] = useState<ExtractedData | null>(null);
+  const router = useRouter();
 
   const handleSubmit = async () => {
     if (!note.trim()) return;
@@ -23,6 +25,7 @@ export function LogInput({ clientId }: { clientId: string }) {
     try {
       const res = await fetch("/api/log", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rawNote: note, clientId }),
       });
       const data = await res.json();
@@ -34,11 +37,10 @@ export function LogInput({ clientId }: { clientId: string }) {
   };
 
   const handleConfirm = async () => {
-    // In a real app, this would send the verified data to another endpoint
-    // or call the final Supabase write.
     setPhase("input");
     setNote("");
     setExtracted(null);
+    router.refresh(); // Re-run server component to pull fresh interactions from Supabase
   };
 
   return (

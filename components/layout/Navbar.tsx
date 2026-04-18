@@ -94,7 +94,7 @@ export function Navbar() {
                 Dashboard
               </Link>
               <Button 
-                variant="outline" 
+                variant="ghost" 
                 size="sm" 
                 className="px-6 rounded-xl border-accent/20 hover:bg-accent/5 hover:text-accent flex items-center gap-2"
                 onClick={handleSignOut}
@@ -108,9 +108,12 @@ export function Navbar() {
               <Link href="/login" className="text-sm font-medium hover:text-accent transition-colors">
                 Log in
               </Link>
-              <Button size="sm" className="px-6 rounded-xl" asChild>
-                <Link href="/login?signup=true">Get Started</Link>
-              </Button>
+              <Link
+                href="/login?signup=true"
+                className="inline-flex items-center justify-center h-9 px-6 text-sm rounded-xl transition-all active:scale-[0.98] hover:-translate-y-0.5 bg-gradient-to-r from-accent to-accent-secondary text-white shadow-accent hover:shadow-accent-lg hover:brightness-110"
+              >
+                Get Started
+              </Link>
             </>
           )}
         </div>
@@ -157,7 +160,7 @@ export function Navbar() {
                       Dashboard
                     </Link>
                     <Button 
-                      variant="outline"
+                      variant="ghost"
                       className="w-full py-6 text-lg rounded-2xl border-accent/20 flex items-center gap-2"
                       onClick={() => {
                         handleSignOut();
@@ -177,11 +180,13 @@ export function Navbar() {
                     >
                       Log in
                     </Link>
-                    <Button className="w-full py-6 text-lg rounded-2xl" asChild>
-                      <Link href="/login?signup=true" onClick={() => setMobileMenuOpen(false)}>
-                        Get Started
-                      </Link>
-                    </Button>
+                    <Link
+                      href="/login?signup=true"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="inline-flex items-center justify-center w-full py-6 text-lg rounded-2xl transition-all active:scale-[0.98] hover:-translate-y-0.5 bg-gradient-to-r from-accent to-accent-secondary text-white shadow-accent hover:shadow-accent-lg hover:brightness-110"
+                    >
+                      Get Started
+                    </Link>
                   </>
                 )}
               </div>

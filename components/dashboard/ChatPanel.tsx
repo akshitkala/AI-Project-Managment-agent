@@ -17,15 +17,21 @@ export function ChatPanel({ clientId, clientName }: { clientId: string, clientNa
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initial history fetch
+    // Load persistent chat history from Supabase
     const fetchHistory = async () => {
-      const res = await fetch(`/api/chat/${clientId}/history`);
-      if (res.ok) {
-        const history = await res.json();
-        setMessages(history);
+      try {
+        const res = await fetch(`/api/chat/${clientId}/history`, {
+          headers: { "Content-Type": "application/json" },
+        });
+        if (res.ok) {
+          const history = await res.json();
+          setMessages(history);
+        }
+      } catch (e) {
+        // History unavailable – start fresh
       }
     };
-    // fetchHistory(); // Stub: history API not wired yet
+    fetchHistory();
   }, [clientId]);
 
   useEffect(() => {
@@ -45,6 +51,7 @@ export function ChatPanel({ clientId, clientName }: { clientId: string, clientNa
     try {
       const response = await fetch(`/api/chat/${clientId}`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: userMsg }),
       });
 
@@ -71,6 +78,10 @@ export function ChatPanel({ clientId, clientName }: { clientId: string, clientNa
       }
     } catch (error) {
       console.error("Chat error:", error);
+      setMessages(prev => [
+        ...prev,
+        { role: 'assistant', content: "⚠️ Something went wrong. Please try again." }
+      ]);
     } finally {
       setIsLoading(false);
     }

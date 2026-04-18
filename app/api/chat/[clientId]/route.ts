@@ -3,6 +3,7 @@ import { buildChatMessages } from "@/lib/agents/chat";
 import { saveChatMessage, getChatHistory } from "@/lib/chat";
 import { getClientById } from "@/lib/clients";
 import { queryForChat } from "@/lib/hindsight";
+import { createClient } from "@/lib/supabase/server";
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
 const MODEL = "llama-3.1-70b-versatile";
@@ -20,6 +21,11 @@ export async function POST(
     const clientId = params.clientId;
 
     if (!message) return NextResponse.json({ error: "Empty message" }, { status: 400 });
+
+    // 0. Authenticate the user
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // 1. Get Client Info
     const client = await getClientById(clientId);

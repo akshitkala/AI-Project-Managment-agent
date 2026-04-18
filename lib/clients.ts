@@ -8,7 +8,11 @@ export async function getClients() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Error fetching clients:", error);
+    if (error.code === 'PGRST205') {
+      console.error("Critical Error: 'clients' table not found in the public schema. Please run supabase/schema.sql.");
+    } else {
+      console.error("Error fetching clients:", error.message);
+    }
     return [];
   }
   return data;

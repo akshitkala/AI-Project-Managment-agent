@@ -1,5 +1,5 @@
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const MODEL = "llama-3.1-70b-versatile"; // High performance Groq model
+const MODEL = "qwen/qwen3-32b";
 
 export interface ExtractedInteraction {
   topic: string;

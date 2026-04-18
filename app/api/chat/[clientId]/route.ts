@@ -6,7 +6,7 @@ import { queryForChat } from "@/lib/hindsight";
 import { createClient } from "@/lib/supabase/server";
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
-const MODEL = "llama-3.1-70b-versatile";
+const MODEL = "qwen/qwen3-32b";
 
 /**
  * @route POST /api/chat/[clientId]
@@ -36,6 +36,7 @@ export async function POST(
 
     // 3. Query Hindsight (Real integration)
     const memories = await queryForChat(clientId, client.user_id, 50);
+    console.log(`[Chat] Memories retrieved for client ${clientId}:`, memories.length, memories);
 
     // 4. Build Messages
     const messages = buildChatMessages(
@@ -57,10 +58,15 @@ export async function POST(
         model: MODEL,
         messages,
         stream: true,
+        thinking: { type: "disabled" },
       }),
     });
 
-    if (!response.ok) throw new Error("Groq API failed");
+    if (!response.ok) {
+      const errBody = await response.text();
+      console.error(`Groq API error ${response.status}:`, errBody);
+      throw new Error(`Groq API failed: ${response.status} ${errBody}`);
+    }
 
     // Pass-through the stream to the client
     const stream = new ReadableStream({
@@ -69,6 +75,7 @@ export async function POST(
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let fullAiResponse = "";
+        let buffer = ""; // buffer to catch <think> tags split across chunks
 
         while (true) {
           const { value, done } = await reader.read();
@@ -81,14 +88,29 @@ export async function POST(
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
               try {
                 const data = JSON.parse(line.slice(6));
-                const content = data.choices[0].delta.content;
+                const content = data.choices[0]?.delta?.content;
                 if (content) {
-                  fullAiResponse += content;
-                  controller.enqueue(new TextEncoder().encode(content));
+                  buffer += content;
+                  // Strip any complete <think>...</think> blocks from the buffer
+                  const cleaned = buffer.replace(/<think>[\s\S]*?<\/think>/g, "");
+                  // Only stream the portion we've confirmed is outside a think block
+                  const safeToStream = cleaned.replace(/<think>[\s\S]*$/, "");
+                  if (safeToStream) {
+                    fullAiResponse += safeToStream;
+                    controller.enqueue(new TextEncoder().encode(safeToStream));
+                    buffer = buffer.slice(buffer.indexOf(safeToStream) + safeToStream.length);
+                  }
                 }
               } catch (e) {}
             }
           }
+        }
+
+        // Flush any remaining buffer content (strip think tags one final time)
+        const finalContent = buffer.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+        if (finalContent) {
+          fullAiResponse += finalContent;
+          controller.enqueue(new TextEncoder().encode(finalContent));
         }
         
         // 7. Save Assistant Message To Supabase when stream ends

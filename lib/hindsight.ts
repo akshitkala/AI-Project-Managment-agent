@@ -17,6 +17,12 @@ function getClient(): HindsightClient | null {
   });
 }
 
+function getBankId(): string {
+  const id = process.env.HINDSIGHT_INDEX_ID;
+  if (!id) throw new Error("HINDSIGHT_INDEX_ID is not set");
+  return id;
+}
+
 export interface MemoryObject {
   user_id: string;
   client_id: string;
@@ -28,13 +34,6 @@ export interface MemoryObject {
   timestamp: string;
 }
 
-/**
- * Returns the bank ID for a given user.
- * Each user gets their own isolated memory bank.
- */
-function bankId(userId: string): string {
-  return `clientiq-${userId}`;
-}
 
 /**
  * Writes a structured interaction to the Hindsight memory layer.
@@ -43,7 +42,6 @@ export async function writeMemory(memory: MemoryObject) {
   const client = getClient();
   if (!client) return;
 
-  // Build a rich content string so Hindsight can extract meaningful facts
   const content = [
     `Client ID: ${memory.client_id}`,
     `Topic: ${memory.topic}`,
@@ -56,10 +54,11 @@ export async function writeMemory(memory: MemoryObject) {
     .join("\n");
 
   try {
-    await client.retain(bankId(memory.user_id), content, {
+    await client.retain(getBankId(), content, {
       context: `client interaction - ${memory.topic}`,
       timestamp: new Date(memory.timestamp),
       metadata: {
+        user_id: memory.user_id,
         client_id: memory.client_id,
         topic: memory.topic,
       },
@@ -71,11 +70,13 @@ export async function writeMemory(memory: MemoryObject) {
 
 /**
  * Queries Hindsight for relevant memories to build chat context.
+ * Accepts the user's actual message as the query for semantic relevance.
  */
 export async function queryForChat(
   clientId: string,
   userId: string,
-  limit: number = 50
+  query: string = "client interactions preferences deadlines",
+  limit: number = 20
 ): Promise<string[]> {
   const client = getClient();
   if (!client) {
@@ -88,13 +89,11 @@ export async function queryForChat(
 
   try {
     const result = await client.recall(
-      bankId(userId),
-      `All interactions and notes for client ${clientId}`,
+      getBankId(),
+      `Client ${clientId}: ${query}`,
       { maxTokens: 4096, budget: "mid" }
     );
-    // Filter to only memories that mention this client
     return result.results
-      .filter((r: any) => r.text.includes(clientId) || true) // recall is already scoped to bank
       .slice(0, limit)
       .map((r: any) => r.text);
   } catch (error) {
@@ -111,7 +110,7 @@ export async function globalSearch(userId: string, query: string) {
   if (!client) return [];
 
   try {
-    const result = await client.recall(bankId(userId), query, {
+    const result = await client.recall(getBankId(), query, {
       maxTokens: 2048,
       budget: "low",
     });

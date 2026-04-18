@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { Send, Check, Edit2, Loader2 } from "lucide-react";
+import { Send, Check, Loader2, AlertCircle } from "lucide-react";
 
 interface ExtractedData {
   topic: string;
@@ -16,10 +14,15 @@ export function LogInput({ clientId }: { clientId: string }) {
   const [phase, setPhase] = useState<"input" | "loading" | "verify">("input");
   const [note, setNote] = useState("");
   const [extracted, setExtracted] = useState<ExtractedData | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   const handleSubmit = async () => {
-    if (!note.trim()) return;
+    if (!note.trim()) {
+      setError("Please enter a note before submitting.");
+      return;
+    }
+    setError(null);
     setPhase("loading");
 
     try {
@@ -28,10 +31,16 @@ export function LogInput({ clientId }: { clientId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rawNote: note, clientId }),
       });
+
+      if (!res.ok) {
+        throw new Error("Failed to analyze note.");
+      }
+
       const data = await res.json();
       setExtracted(data.extracted);
       setPhase("verify");
-    } catch (error) {
+    } catch {
+      setError("Something went wrong. Please try again.");
       setPhase("input");
     }
   };
@@ -40,39 +49,50 @@ export function LogInput({ clientId }: { clientId: string }) {
     setPhase("input");
     setNote("");
     setExtracted(null);
-    router.refresh(); // Re-run server component to pull fresh interactions from Supabase
+    setError(null);
+    router.refresh();
   };
 
   return (
-    <div className="bg-card border rounded-2xl p-6 shadow-sm">
+    <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
       {phase === "input" && (
         <div className="space-y-4">
+          {error && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-100 text-red-800 text-sm">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+            </div>
+          )}
           <textarea
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => { setNote(e.target.value); if (error) setError(null); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
                 handleSubmit();
               }
             }}
             placeholder="Log a client interaction (call, email, meeting)..."
-            className="w-full min-h-[120px] p-4 rounded-xl border bg-muted/20 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all resize-none text-sm leading-relaxed"
+            className="w-full min-h-[120px] px-3 py-2 rounded-md border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-700 transition-all resize-none text-sm leading-relaxed text-gray-700"
           />
           <div className="flex justify-between items-center">
-            <span className="text-xs text-muted-foreground">Press Cmd+Enter to log</span>
-            <Button onClick={handleSubmit} disabled={!note.trim()} className="gap-2">
+            <span className="text-xs text-gray-500">Press Cmd+Enter to log</span>
+            <button
+              onClick={handleSubmit}
+              disabled={!note.trim()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
               <Send className="w-4 h-4" />
               Analyze Note
-            </Button>
+            </button>
           </div>
         </div>
       )}
 
       {phase === "loading" && (
         <div className="h-[180px] flex flex-col items-center justify-center gap-4">
-          <Loader2 className="w-8 h-8 text-accent animate-spin" />
-          <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground animate-pulse">
+          <Loader2 className="w-8 h-8 text-teal-700 animate-spin" />
+          <p className="font-mono text-xs uppercase tracking-widest text-gray-500 animate-pulse">
             Extracting Intelligence...
           </p>
         </div>
@@ -80,31 +100,35 @@ export function LogInput({ clientId }: { clientId: string }) {
 
       {phase === "verify" && extracted && (
         <div className="space-y-6">
-          <div className="p-4 rounded-xl bg-muted/30 border border-dashed border-border italic text-sm text-muted-foreground">
+          <div className="px-3 py-2 rounded-md bg-gray-50 border border-dashed border-gray-200 italic text-sm text-gray-700">
             "{note}"
           </div>
 
-          <div className="space-y-4">
-            <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Verify Extracted Intel</p>
+          <div className="space-y-3">
+            <p className="text-xs font-mono uppercase tracking-widest text-gray-500">
+              Verify Extracted Intel
+            </p>
             <div className="flex flex-wrap gap-3">
-              <div className="flex items-center gap-2 bg-white border px-3 py-1.5 rounded-lg shadow-sm">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold">Topic</span>
-                <span className="text-sm font-medium">{extracted.topic}</span>
-                <Edit2 className="w-3 h-3 text-muted-foreground/50 ml-1" />
+              <div className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm">
+                <span className="text-xs text-gray-500 uppercase font-medium">Topic</span>
+                <span className="text-sm font-medium text-gray-800">{extracted.topic}</span>
               </div>
 
-              <div className="flex items-center gap-2 bg-white border px-3 py-1.5 rounded-lg shadow-sm">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold">Deadline</span>
-                <span className="text-sm font-medium">{extracted.deadline || "None"}</span>
-                <Edit2 className="w-3 h-3 text-muted-foreground/50 ml-1" />
+              <div className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm">
+                <span className="text-xs text-gray-500 uppercase font-medium">Deadline</span>
+                <span className="text-sm font-medium text-gray-800">
+                  {extracted.deadline
+                    ? new Date(extracted.deadline).toLocaleDateString()
+                    : "None"}
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 bg-white border px-3 py-1.5 rounded-lg shadow-sm">
-                <span className="text-[10px] text-muted-foreground uppercase font-semibold">Sentiment</span>
-                <div className="w-12 h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-accent" 
-                    style={{ width: `${extracted.sentiment * 100}%` }} 
+              <div className="flex items-center gap-2 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm">
+                <span className="text-xs text-gray-500 uppercase font-medium">Sentiment</span>
+                <div className="w-12 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-teal-700"
+                    style={{ width: `${Math.round(extracted.sentiment * 100)}%` }}
                   />
                 </div>
               </div>
@@ -112,13 +136,19 @@ export function LogInput({ clientId }: { clientId: string }) {
           </div>
 
           <div className="flex gap-3">
-            <Button onClick={handleConfirm} className="flex-1 gap-2">
+            <button
+              onClick={handleConfirm}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors cursor-pointer"
+            >
               <Check className="w-4 h-4" />
               Confirm & Save Memory
-            </Button>
-            <Button onClick={() => setPhase("input")} variant="secondary">
+            </button>
+            <button
+              onClick={() => { setPhase("input"); setError(null); }}
+              className="px-4 py-2 rounded-lg border border-teal-700 text-teal-700 text-sm font-medium bg-white hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors cursor-pointer"
+            >
               Edit Note
-            </Button>
+            </button>
           </div>
         </div>
       )}

@@ -14,38 +14,25 @@ export function ConflictBanner({ message, onDismiss }: ConflictProps) {
   if (!visible) return null;
 
   return (
-    <div className="relative group bg-amber-50 border border-amber-200 rounded-2xl p-6 shadow-sm overflow-hidden transition-all hover:shadow-md">
-      {/* Background Accent */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-amber-200/20 rounded-bl-full pointer-events-none" />
-      
-      <div className="flex gap-4 relative z-10">
-        <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-          <ShieldAlert className="w-5 h-5 text-amber-600" />
-        </div>
-        
-        <div className="flex-1 space-y-1">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-amber-900 tracking-tight uppercase font-mono tracking-widest text-[10px]">Intelligence Conflict Detected</h4>
-            <button 
-              onClick={() => { setVisible(false); onDismiss?.(); }}
-              className="text-amber-400 hover:text-amber-600 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <p className="text-sm text-amber-800 leading-relaxed font-medium">
-            {message}
-          </p>
-        </div>
+    <div className="bg-amber-50 border-l-4 border-amber-400 rounded-xl p-5 flex gap-4">
+      <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+        <ShieldAlert className="w-4 h-4 text-amber-600" />
       </div>
 
-      <div className="mt-4 flex gap-3 relative z-10">
-        <button className="text-xs font-semibold text-amber-600 hover:text-amber-800 transition-colors underline decoration-2 underline-offset-4">
-          Resolve Discrepancy
-        </button>
-        <button className="text-xs font-semibold text-amber-600/60 hover:text-amber-800 transition-colors">
-          Ignore
-        </button>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <h4 className="text-xs font-medium text-amber-900 uppercase tracking-widest font-mono">
+            Intelligence Conflict Detected
+          </h4>
+          <button
+            onClick={() => { setVisible(false); onDismiss?.(); }}
+            className="text-amber-400 hover:text-amber-600 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 rounded shrink-0"
+            aria-label="Dismiss conflict banner"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="text-sm text-amber-800 leading-relaxed mt-1">{message}</p>
       </div>
     </div>
   );

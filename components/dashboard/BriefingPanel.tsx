@@ -1,63 +1,75 @@
-import { Badge } from "@/components/ui/Badge";
 import { Coffee, ShieldAlert, Target } from "lucide-react";
 
 interface BriefingProps {
   topics: string[];
-  sentiment: number;
+  sentiment: number; // 0–1
   openItems: number;
 }
 
 export function BriefingPanel({ topics, sentiment, openItems }: BriefingProps) {
-  return (
-    <div className="bg-card border rounded-2xl p-8 shadow-md space-y-8 relative overflow-hidden">
-      {/* Background Accent */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-bl-full pointer-events-none" />
+  const sentimentLabel =
+    sentiment > 0.7 ? "Excellent" : sentiment > 0.4 ? "Neutral" : "Risk Detected";
 
-      <div className="space-y-4">
-        <Badge pulse={true} className="bg-transparent border-none p-0">
-          Client Briefing
-        </Badge>
-        <h2 className="text-3xl font-display">Intelligence Summary</h2>
+  const sentimentBarColor =
+    sentiment > 0.7 ? "bg-green-500" : sentiment > 0.4 ? "bg-amber-400" : "bg-red-500";
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-6">
+      <div>
+        <p className="text-xs text-gray-500 font-mono uppercase tracking-widest mb-1">
+          Intelligence Summary
+        </p>
+        <h2 className="text-lg font-medium text-gray-800">Client Briefing</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-muted-foreground">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Sentiment */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-gray-500">
             <Coffee className="w-4 h-4" />
             <span className="text-xs font-mono uppercase tracking-widest">Sentiment</span>
           </div>
-          <p className="text-2xl font-semibold tracking-tight">
-            {sentiment > 0.7 ? "Excellent" : sentiment > 0.4 ? "Neutral" : "Risk Detected"}
-          </p>
-          <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-accent transition-all duration-1000" 
-              style={{ width: `${sentiment * 100}%` }} 
+          <p className="text-lg font-medium text-gray-800">{sentimentLabel}</p>
+          <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-700 ${sentimentBarColor}`}
+              style={{ width: `${Math.round(sentiment * 100)}%` }}
             />
           </div>
         </div>
 
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-muted-foreground">
+        {/* Open Items */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-gray-500">
             <ShieldAlert className="w-4 h-4" />
             <span className="text-xs font-mono uppercase tracking-widest">Active Flags</span>
           </div>
-          <p className="text-2xl font-semibold tracking-tight">{openItems} Open Items</p>
-          <p className="text-xs text-muted-foreground">Requires attention soon</p>
+          <p className="text-lg font-medium text-gray-800">{openItems} Open Item{openItems !== 1 ? "s" : ""}</p>
+          <p className="text-xs text-gray-500">
+            {openItems === 0 ? "All clear" : "Requires attention soon"}
+          </p>
         </div>
 
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-muted-foreground">
+        {/* Core Themes */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-gray-500">
             <Target className="w-4 h-4" />
             <span className="text-xs font-mono uppercase tracking-widest">Core Themes</span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {topics.map((t, i) => (
-              <Badge key={i} pulse={false} className="px-2 py-0.5 text-[9px] bg-muted/50 border-border text-muted-foreground">
-                {t}
-              </Badge>
-            ))}
-          </div>
+          {topics.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {topics.map((t, i) => (
+                <span
+                  key={i}
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 border border-gray-200"
+                >
+                  {t}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500">No themes recorded yet.</p>
+          )}
         </div>
       </div>
     </div>

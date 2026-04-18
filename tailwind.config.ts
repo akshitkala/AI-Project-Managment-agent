@@ -10,13 +10,13 @@ const config: Config = {
     extend: {
       colors: {
         background: "var(--background)",
-        foreground: "var(--foreground)",
+        foreground: "rgb(var(--foreground-rgb) / <alpha-value>)",
         card: "var(--card)",
-        border: "var(--border)",
-        muted: "var(--muted)",
+        border: "rgb(var(--border-rgb) / <alpha-value>)",
+        muted: "rgb(var(--muted-rgb) / <alpha-value>)",
         "muted-foreground": "var(--muted-foreground)",
-        accent: "var(--accent)",
-        "accent-secondary": "var(--accent-secondary)",
+        accent: "rgb(var(--accent-rgb) / <alpha-value>)",
+        "accent-secondary": "rgb(var(--accent-secondary-rgb) / <alpha-value>)",
         "accent-foreground": "var(--accent-foreground)",
       },
       fontFamily: {

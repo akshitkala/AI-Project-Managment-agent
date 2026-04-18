@@ -34,8 +34,8 @@ export async function POST(
     const history = await getChatHistory(clientId);
     const recentHistory = history.map(h => ({ role: h.role, content: h.content }));
 
-    // 3. Query Hindsight (Real integration)
-    const memories = await queryForChat(clientId, client.user_id, 50);
+    // 3. Query Hindsight with the user's actual message for semantic relevance
+    const memories = await queryForChat(clientId, client.user_id, message, 20);
     console.log(`[Chat] Memories retrieved for client ${clientId}:`, memories.length, memories);
 
     // 4. Build Messages
@@ -58,7 +58,6 @@ export async function POST(
         model: MODEL,
         messages,
         stream: true,
-        thinking: { type: "disabled" },
       }),
     });
 
@@ -75,42 +74,49 @@ export async function POST(
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let fullAiResponse = "";
-        let buffer = ""; // buffer to catch <think> tags split across chunks
+        let buffer = "";
 
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
-          
+
           const chunk = decoder.decode(value);
           const lines = chunk.split("\n");
-          
+
           for (const line of lines) {
             if (line.startsWith("data: ") && line !== "data: [DONE]") {
               try {
                 const data = JSON.parse(line.slice(6));
                 const content = data.choices[0]?.delta?.content;
-                if (content) {
-                  buffer += content;
-                  // Strip any complete <think>...</think> blocks from the buffer
-                  const cleaned = buffer.replace(/<think>[\s\S]*?<\/think>/g, "");
-                  // Only stream the portion we've confirmed is outside a think block
-                  const safeToStream = cleaned.replace(/<think>[\s\S]*$/, "");
-                  if (safeToStream) {
-                    fullAiResponse += safeToStream;
-                    controller.enqueue(new TextEncoder().encode(safeToStream));
-                    buffer = buffer.slice(buffer.indexOf(safeToStream) + safeToStream.length);
-                  }
-                }
+                if (content) buffer += content;
               } catch (e) {}
+            }
+          }
+
+          // Strip complete <think>...</think> blocks
+          const stripped = buffer.replace(/<think>[\s\S]*?<\/think>/gi, "");
+          // Hold back anything after an unclosed <think> tag
+          const openThink = stripped.search(/<think>/i);
+          const safeContent = openThink === -1 ? stripped : stripped.slice(0, openThink);
+
+          if (safeContent) {
+            const newContent = safeContent.slice(fullAiResponse.length);
+            if (newContent) {
+              fullAiResponse = safeContent;
+              controller.enqueue(new TextEncoder().encode(newContent));
             }
           }
         }
 
-        // Flush any remaining buffer content (strip think tags one final time)
-        const finalContent = buffer.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-        if (finalContent) {
-          fullAiResponse += finalContent;
-          controller.enqueue(new TextEncoder().encode(finalContent));
+        // Final flush — strip any unclosed <think> remnant
+        const finalContent = buffer
+          .replace(/<think>[\s\S]*?<\/think>/gi, "")
+          .replace(/<think>[\s\S]*/gi, "")
+          .trim();
+        const remaining = finalContent.slice(fullAiResponse.length);
+        if (remaining) {
+          controller.enqueue(new TextEncoder().encode(remaining));
+          fullAiResponse = finalContent;
         }
         
         // 7. Save Assistant Message To Supabase when stream ends

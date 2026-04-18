@@ -12,6 +12,13 @@
   --accent-foreground: #FFFFFF;
   --card: #FFFFFF;
   --border: #E2E8F0;
+
+  /* RGB channels for Tailwind opacity modifier support (e.g. bg-accent/10) */
+  --accent-rgb: 0 82 255;
+  --accent-secondary-rgb: 77 124 255;
+  --foreground-rgb: 15 23 42;
+  --muted-rgb: 241 245 249;
+  --border-rgb: 226 232 240;
 }
 
 @layer base {

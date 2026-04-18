@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/Badge";
 import { HealthBadge } from "@/components/ui/HealthBadge";
-import { Button } from "@/components/ui/Button";
 import Link from "next/link";
 
 interface ClientCardProps {
@@ -13,40 +12,43 @@ interface ClientCardProps {
   lastContact?: string;
 }
 
-export function ClientCard({ 
-  id, 
-  name, 
-  company, 
-  projectType, 
-  healthScore, 
-  healthBand, 
-  lastContact 
+export function ClientCard({
+  id,
+  name,
+  company,
+  projectType,
+  healthScore,
+  healthBand,
+  lastContact,
 }: ClientCardProps) {
   return (
-    <div className="group relative bg-card border rounded-2xl p-6 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-      <div className="flex justify-between items-start mb-6">
-        <div className="space-y-1">
-          <h3 className="text-xl font-semibold tracking-tight">{name}</h3>
-          {company && <p className="text-sm text-muted-foreground">{company}</p>}
+    <div className="group relative bg-white border border-gray-200 rounded-xl p-5 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+      <div className="flex justify-between items-start mb-4">
+        <div className="space-y-1 min-w-0 pr-3">
+          <h3 className="text-lg font-medium text-gray-800 truncate">{name}</h3>
+          {company && (
+            <p className="text-xs text-gray-500 truncate">{company}</p>
+          )}
         </div>
         <HealthBadge score={healthScore} band={healthBand} />
       </div>
 
-      <div className="flex items-center gap-2 mb-8">
+      <div className="flex items-center gap-2 mb-6 flex-wrap">
         {projectType && (
-          <Badge pulse={false} className="bg-accent/5 border-accent/10 px-3 py-1 text-[10px]">
+          <Badge pulse={false} className="bg-teal-50 border-teal-100 text-teal-700 px-3 py-1 text-xs">
             {projectType}
           </Badge>
         )}
-        <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
-          Last: {lastContact || "Never"}
+        <span className="text-xs text-gray-500 font-mono uppercase tracking-wider">
+          Last: {lastContact ?? "Never"}
         </span>
       </div>
 
-      <Link href={`/dashboard/clients/${id}`}>
-        <Button variant="secondary" className="w-full group-hover:bg-accent group-hover:text-white group-hover:border-accent transition-colors">
-          View Intel →
-        </Button>
+      <Link
+        href={`/dashboard/clients/${id}`}
+        className="block w-full text-center px-4 py-2 rounded-lg border border-teal-700 text-teal-700 text-sm font-medium bg-white hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors cursor-pointer"
+      >
+        View Intel →
       </Link>
     </div>
   );
